@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>摸鱼模拟器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 500px;
+            height: 100vh;
+            max-height: 850px;
+            background: linear-gradient(180deg, #2d3436 0%, #636e72 100%);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+        }
+
+        /* 顶部状态栏 */
+        .status-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 10px 15px;
+            background: rgba(0,0,0,0.85);
+            z-index: 100;
+        }
+
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .hp-display {
+            color: #e74c3c;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .hp-bar-container {
+            width: 100px;
+            height: 12px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 6px;
+            overflow: hidden;
+            margin-left: 8px;
+        }
+
+        .hp-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #e74c3c, #c0392b);
+            transition: width 0.3s ease;
+        }
+
+        .round-display {
+            color: #fff;
+            font-size: 14px;
+        }
+
+        .wage-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .current-wage {
+            color: #ffd700;
+        }
+
+        .current-wage.negative {
+            color: #e74c3c;
+        }
+
+        .total-wage {
+            color: #00b894;
+        }
+
+        .total-wage.negative {
+            color: #e74c3c;
+        }
+
+        .progress-container {
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            height: 18px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #00b894, #00cec9);
+            width: 0%;
+            transition: width 0.1s linear;
+            border-radius: 10px;
+        }
+
+        .progress-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            font-size: 11px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .time-display {
+            color: #b2bec3;
+            font-size: 12px;
+            text-align: center;
+            margin-top: 6px;
+        }
+
+        /* 游戏主区域 */
+        .game-area {
+            position: absolute;
+            top: 130px;
+            left: 0;
+            right: 0;
+            bottom: 100px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(180deg, #74b9ff 0%, #a29bfe 100%);
+            transition: all 0.1s ease;
+        }
+
+        .game-area.flash {
+            animation: screenFlash 0.5s ease;
+        }
+
+        @keyframes screenFlash {
+            0%, 100% { filter: none; }
+            25% { filter: brightness(2) saturate(0); }
+            50% { filter: brightness(0.3) saturate(2); }
+            75% { filter: brightness(1.5) hue-rotate(180deg); }
+        }
+
+        /* 办公桌视角 */
+        .desk-view {
+            width: 90%;
+            height: 80%;
+            background: linear-gradient(180deg, #dfe6e9 0%, #b2bec3 100%);
+            border-radius: 10px;
+            position: relative;
+            box-shadow: inset 0 5px 20px rgba(0,0,0,0.2);
+        }
+
+        .computer-screen {
+            position: absolute;
+            top: 10%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 70%;
+            height: 50%;
+            background: #2d3436;
+            border-radius: 5px;
+            border: 3px solid #636e72;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .screen-content {
+            color: #00b894;
+            font-size: 14px;
+            text-align: center;
+            padding: 10px;
+        }
+
+        .screen-content.slacking {
+            color: #fd79a8;
+        }
+
+        /* Mentor阴影（红点） */
+        .mentor-shadow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background: radial-gradient(circle, #e74c3c 0%, #c0392b 70%, transparent 100%);
+            border-radius: 50%;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 50;
+            pointer-events: none;
+        }
+
+        .mentor-shadow.visible {
+            opacity: 1;
+            animation: pulse 0.5s ease-in-out infinite;
+        }
+
+        .mentor-shadow.approaching {
+            opacity: 0.5;
+            animation: pulse 0.3s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.2); }
+        }
+
+        /* 底部控制区 */
+        .control-area {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 100px;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            padding: 15px;
+        }
+
+        .look-btn {
+            width: 80px;
+            height: 60px;
+            background: linear-gradient(180deg, #fdcb6e, #e17055);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: all 0.2s ease;
+        }
+
+        .look-btn:active {
+            transform: scale(0.95);
+        }
+
+        .look-btn.looking {
+            background: linear-gradient(180deg, #e74c3c, #c0392b);
+        }
+
+        .hint-text {
+            color: #b2bec3;
+            font-size: 11px;
+            text-align: center;
+            max-width: 200px;
+        }
+
+        /* 扣款/扣血提示 */
+        .penalty-popup {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(231, 76, 60, 0.95);
+            color: #fff;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            text-align: center;
+        }
+
+        .penalty-popup.show {
+            opacity: 1;
+            animation: shake 0.5s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(-50%, -50%) rotate(0); }
+            25% { transform: translate(-50%, -50%) rotate(-5deg); }
+            75% { transform: translate(-50%, -50%) rotate(5deg); }
+        }
+
+        /* 回合过渡 */
+        .round-transition {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 250;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        .round-transition.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .round-transition h2 {
+            color: #00b894;
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .round-transition p {
+            color: #fff;
+            font-size: 14px;
+            margin: 5px 0;
+        }
+
+        .round-transition .wage-earned {
+            color: #ffd700;
+            font-size: 18px;
+            margin-top: 10px;
+        }
+
+        .round-transition .wage-earned.negative {
+            color: #e74c3c;
+        }
+
+        /* 开始/结束界面 */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            z-index: 300;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .overlay h1 {
+            color: #ffd700;
+            font-size: 28px;
+            margin-bottom: 15px;
+            text-shadow: 2px 2px 10px rgba(255, 215, 0, 0.5);
+        }
+
+        .overlay h2 {
+            color: #fff;
+            font-size: 22px;
+            margin-bottom: 10px;
+        }
+
+        .overlay p {
+            color: #b2bec3;
+            font-size: 13px;
+            text-align: center;
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }
+
+        .overlay .result {
+            color: #00b894;
+            font-size: 18px;
+            margin: 10px 0;
+        }
+
+        .overlay .result.fail {
+            color: #e74c3c;
+        }
+
+        .nickname-input {
+            width: 200px;
+            padding: 12px 20px;
+            font-size: 16px;
+            border: 2px solid #00b894;
+            border-radius: 25px;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            text-align: center;
+            margin: 15px 0;
+            outline: none;
+        }
+
+        .nickname-input::placeholder {
+            color: rgba(255,255,255,0.5);
+        }
+
+        .start-btn {
+            margin-top: 15px;
+            padding: 12px 40px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(180deg, #00b894, #00cec9);
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 5px 20px rgba(0, 184, 148, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .start-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .start-btn:active {
+            transform: scale(0.95);
+        }
+
+        .start-btn:disabled {
+            background: #636e72;
+            cursor: not-allowed;
+        }
+
+        /* 成就系统 */
+        .achievement-display {
+            margin: 15px 0;
+            padding: 15px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            text-align: center;
+            max-width: 350px;
+        }
+
+        .achievement-display .emoji {
+            font-size: 40px;
+            margin-bottom: 10px;
+        }
+
+        .achievement-display .text {
+            color: #ffd700;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        /* 成就墙 */
+        .achievement-wall {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 15px 0;
+            width: 100%;
+            max-width: 320px;
+        }
+
+        .achievement-cell {
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            padding: 15px 10px;
+            text-align: center;
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .achievement-cell.unlocked {
+            background: rgba(0, 184, 148, 0.2);
+            border: 2px solid #00b894;
+        }
+
+        .achievement-cell .emoji {
+            font-size: 30px;
+            margin-bottom: 5px;
+        }
+
+        .achievement-cell .name {
+            color: #fff;
+            font-size: 11px;
+            line-height: 1.3;
+        }
+
+        .achievement-cell .locked {
+            color: #636e72;
+            font-size: 10px;
+        }
+
+        /* 排行榜 */
+        .leaderboard {
+            width: 100%;
+            max-width: 320px;
+            margin: 15px 0;
+        }
+
+        .leaderboard h3 {
+            color: #ffd700;
+            font-size: 16px;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .leaderboard-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 15px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            margin-bottom: 5px;
+        }
+
+        .leaderboard-item.gold {
+            background: rgba(255, 215, 0, 0.2);
+            border: 1px solid #ffd700;
+        }
+
+        .leaderboard-item .rank {
+            color: #ffd700;
+            font-weight: bold;
+            width: 25px;
+        }
+
+        .leaderboard-item .name {
+            color: #fff;
+            flex: 1;
+            margin-left: 10px;
+        }
+
+        .leaderboard-item .score {
+            color: #00b894;
+            font-weight: bold;
+        }
+
+        .leaderboard-item .score.negative {
+            color: #e74c3c;
+        }
+
+        /* 历史记录 */
+        .history-section {
+            width: 100%;
+            max-width: 320px;
+            margin: 10px 0;
+        }
+
+        .history-section h3 {
+            color: #00b894;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 10px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 5px;
+            margin-bottom: 3px;
+            font-size: 12px;
+        }
+
+        .history-item .rounds {
+            color: #b2bec3;
+        }
+
+        .history-item .wage {
+            color: #00b894;
+        }
+
+        .history-item .wage.negative {
+            color: #e74c3c;
+        }
+
+        /* 欢迎回来 */
+        .welcome-back {
+            color: #00b894;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        /* 查看历史按钮 */
+        .history-btn {
+            margin-top: 10px;
+            padding: 10px 25px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(180deg, #636e72, #2d3436);
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .history-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .history-btn:active {
+            transform: scale(0.95);
+        }
+
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <!-- 状态栏 -->
+        <div class="status-bar">
+            <div class="status-row">
+                <div class="hp-display">
+                    ❤️ HP: <span id="hp">150</span>
+                    <div class="hp-bar-container">
+                        <div class="hp-bar" id="hpBar" style="width: 100%"></div>
+                    </div>
+                </div>
+                <div class="round-display">第 <span id="round">1</span> 轮</div>
+            </div>
+            <div class="wage-row">
+                <div class="current-wage" id="currentWageDisplay">本轮: ¥<span id="currentWage">250</span></div>
+                <div class="total-wage" id="totalWageDisplay">累计: ¥<span id="totalWage">0</span></div>
+            </div>
+            <div class="progress-container">
+                <div class="progress-bar" id="progressBar"></div>
+                <div class="progress-text">摸鱼进度</div>
+            </div>
+            <div class="time-display">剩余时间: <span id="timeLeft">45</span>秒</div>
+        </div>
+
+        <!-- 游戏区域 -->
+        <div class="game-area" id="gameArea">
+            <div class="desk-view">
+                <div class="computer-screen">
+                    <div class="screen-content" id="screenContent">
+                        认真工作中...
+                    </div>
+                </div>
+                <!-- Mentor阴影 -->
+                <div class="mentor-shadow" id="mentorShadow"></div>
+            </div>
+        </div>
+
+        <!-- 控制区 -->
+        <div class="control-area">
+            <button class="look-btn" id="lookBtn">环顾</button>
+            <div class="hint-text">长按屏幕摸鱼<br>点击环顾按钮查看mentor是否来了<br>环顾时摸鱼速度减半</div>
+        </div>
+
+        <!-- 扣款提示 -->
+        <div class="penalty-popup" id="penaltyPopup"></div>
+
+        <!-- 回合过渡 -->
+        <div class="round-transition" id="roundTransition">
+            <h2 id="transitionTitle">第1轮完成!</h2>
+            <p id="transitionText">获得一天实习工资</p>
+            <div class="wage-earned" id="wageEarned">+¥250</div>
+        </div>
+
+        <!-- 开始界面 -->
+        <div class="overlay" id="startOverlay">
+            <h1>🐟 摸鱼模拟器</h1>
+            <div class="welcome-back hidden" id="welcomeBack"></div>
+            <input type="text" class="nickname-input" id="nicknameInput" placeholder="输入你的昵称" maxlength="10">
+            <p>━━━━━━━━━━━━━━</p>
+            <p>📋 游戏规则:</p>
+            <p>• 每轮45秒内摸够25秒的鱼即可过关</p>
+            <p>• 无限轮次，坚持越久赚越多！</p>
+            <p>• HP归零或摸鱼时间不足则被开除</p>
+            <p>• 被发现: -20元工资, -HP(递增)</p>
+            <p>━━━━━━━━━━━━━━</p>
+            <p>🎮 操作:</p>
+            <p>长按屏幕=摸鱼 | 环顾=提前发现mentor</p>
+
+            <button class="start-btn" id="startBtn">开始摸鱼</button>
+            <button class="history-btn" id="viewHistoryBtn">📊 查看历史记录与成就</button>
+        </div>
+
+        <!-- 历史记录与成就界面 -->
+        <div class="overlay hidden" id="historyOverlay">
+            <h2>📊 历史记录与成就</h2>
+
+            <!-- 成就墙 -->
+            <div class="achievement-wall" id="achievementWallView">
+                <div class="achievement-cell" id="achView1">
+                    <div class="emoji">🔒</div>
+                    <div class="locked">未解锁<br>总工资为负数</div>
+                </div>
+                <div class="achievement-cell" id="achView2">
+                    <div class="emoji">🔒</div>
+                    <div class="locked">未解锁<br>总工资0~250</div>
+                </div>
+                <div class="achievement-cell" id="achView3">
+                    <div class="emoji">🔒</div>
+                    <div class="locked">未解锁<br>总工资250~1000</div>
+                </div>
+                <div class="achievement-cell" id="achView4">
+                    <div class="emoji">🔒</div>
+                    <div class="locked">未解锁<br>总工资>1000</div>
+                </div>
+            </div>
+
+            <!-- 历史记录 -->
+            <div class="history-section" id="historySectionView">
+                <h3>🎮 游戏历史</h3>
+                <div id="historyListView"></div>
+            </div>
+
+            <button class="start-btn" id="backToStartBtn">返回</button>
+        </div>
+
+        <!-- 结束界面 -->
+        <div class="overlay hidden" id="endOverlay">
+            <h2 id="endTitle">游戏结束</h2>
+            <div class="result" id="endResult"></div>
+            <p id="endRounds"></p>
+            <p id="endMessage"></p>
+
+            <!-- 成就展示 -->
+            <div class="achievement-display" id="achievementDisplay">
+                <div class="emoji" id="achEmoji"></div>
+                <div class="text" id="achText"></div>
+            </div>
+
+            <!-- 成就墙 -->
+            <div class="achievement-wall" id="achievementWall">
+                <div class="achievement-cell" id="ach1">
+                    <div class="emoji">🔒</div>
+                    <div class="locked">未解锁<br>总工资为负数</div>
+                </div>
+                <div class="achievement-cell" id="ach2">
+                    <div class="emoji">🔒</div>
+                    <div class="locked">未解锁<br>总工资0~250</div>
+                </div>
+                <div class="achievement-cell" id="ach3">
+                    <div class="emoji">🔒</div>
+                    <div class="locked">未解锁<br>总工资250~1000</div>
+                </div>
+                <div class="achievement-cell" id="ach4">
+                    <div class="emoji">🔒</div>
+                    <div class="locked">未解锁<br>总工资>1000</div>
+                </div>
+            </div>
+
+            <!-- 历史记录 -->
+            <div class="history-section" id="historySection">
+                <h3>📊 游戏历史</h3>
+                <div id="historyList"></div>
+            </div>
+
+            <!-- 排行榜 -->
+            <div class="leaderboard" id="leaderboard">
+                <h3>🏆 工资排行榜</h3>
+                <div id="leaderboardList"></div>
+            </div>
+
+            <button class="start-btn" id="restartBtn">再来一次</button>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <script>
+        // ===== Firebase 配置 =====
+        const firebaseConfig = {
+            apiKey: "AIzaSyAynmVlziQKbNMK3zXvAFHDaK8ppBKpWGo",
+            authDomain: "moyu-simulator.firebaseapp.com",
+            databaseURL: "https://moyu-simulator-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "moyu-simulator",
+            storageBucket: "moyu-simulator.firebasestorage.app",
+            messagingSenderId: "1025493120438",
+            appId: "1:1025493120438:web:cffd80e6a349719237bd17"
+        };
+
+        // 初始化 Firebase
+        let firebaseApp = null;
+        let database = null;
+        let firebaseReady = false;
+
+        try {
+            firebaseApp = firebase.initializeApp(firebaseConfig);
+            database = firebase.database();
+            firebaseReady = true;
+            console.log('Firebase 初始化成功');
+        } catch (error) {
+            console.warn('Firebase 初始化失败，将使用本地存储:', error);
+            firebaseReady = false;
+        }
+
+        // ===== 存储系统 =====
+        const StorageSystem = {
+            getPlayerData() {
+                const data = localStorage.getItem('moyuPlayerData');
+                return data ? JSON.parse(data) : null;
+            },
+
+            savePlayerData(data) {
+                localStorage.setItem('moyuPlayerData', JSON.stringify(data));
+            },
+
+            initPlayer(nickname) {
+                const existing = this.getPlayerData();
+                if (existing && existing.nickname === nickname) {
+                    return existing;
+                }
+                const newPlayer = {
+                    nickname: nickname,
+                    achievements: [],
+                    history: [],
+                    bestScore: 0
+                };
+                this.savePlayerData(newPlayer);
+                return newPlayer;
+            },
+
+            addGameResult(rounds, totalWage, achievement) {
+                const player = this.getPlayerData();
+                if (!player) return;
+
+                player.history.unshift({
+                    date: new Date().toLocaleDateString(),
+                    rounds: rounds,
+                    wage: totalWage
+                });
+
+                // 只保留最近10条记录
+                if (player.history.length > 10) {
+                    player.history = player.history.slice(0, 10);
+                }
+
+                // 更新最高分
+                if (totalWage > player.bestScore) {
+                    player.bestScore = totalWage;
+                }
+
+                // 添加成就
+                if (achievement && !player.achievements.includes(achievement)) {
+                    player.achievements.push(achievement);
+                }
+
+                this.savePlayerData(player);
+            },
+
+            // 排行榜 - 使用 Firebase
+            async updateLeaderboard(nickname, score) {
+                if (!firebaseReady) {
+                    console.warn('Firebase 未就绪，跳过排行榜更新');
+                    return;
+                }
+
+                try {
+                    const leaderboardRef = database.ref('leaderboard');
+
+                    // 使用昵称作为键（需要转义特殊字符）
+                    const safeKey = nickname.replace(/[.#$\/\[\]]/g, '_');
+                    const playerRef = leaderboardRef.child(safeKey);
+
+                    // 获取现有分数
+                    const snapshot = await playerRef.once('value');
+                    const existingData = snapshot.val();
+
+                    // 只有新分数更高时才更新
+                    if (!existingData || score > existingData.score) {
+                        await playerRef.set({
+                            nickname: nickname,
+                            score: score,
+                            timestamp: Date.now()
+                        });
+                    }
+                } catch (error) {
+                    console.error('更新排行榜失败:', error);
+                }
+            },
+
+            async getLeaderboard() {
+                if (!firebaseReady) {
+                    return [];
+                }
+
+                try {
+                    const leaderboardRef = database.ref('leaderboard');
+                    const snapshot = await leaderboardRef
+                        .orderByChild('score')
+                        .limitToLast(20)
+                        .once('value');
+
+                    const data = snapshot.val();
+                    if (!data) return [];
+
+                    // 转换为数组并排序
+                    const leaderboard = Object.values(data)
+                        .sort((a, b) => b.score - a.score)
+                        .slice(0, 20);
+
+                    return leaderboard;
+                } catch (error) {
+                    console.error('获取排行榜失败:', error);
+                    return [];
+                }
+            }
+        };
+
+        // ===== 游戏状态 =====
+        const GameState = {
+            hp: 150,
+            maxHp: 150,
+            currentRound: 1,
+            timeLeft: 45,
+            slackTime: 0,
+            requiredSlackTime: 25,
+            roundDuration: 45,
+            currentWage: 250,
+            totalWage: 0,
+            baseWage: 250,
+
+            isSlacking: false,
+            isLooking: false,
+            isPlaying: false,
+
+            mentorPresent: false,
+            mentorApproaching: false,
+            mentorVisits: [],
+            mentorJustAppeared: false,
+            lastCaughtTime: null,
+
+            nickname: '',
+
+            gameTimer: null,
+        };
+
+        // DOM元素
+        const elements = {
+            hp: document.getElementById('hp'),
+            hpBar: document.getElementById('hpBar'),
+            round: document.getElementById('round'),
+            currentWage: document.getElementById('currentWage'),
+            currentWageDisplay: document.getElementById('currentWageDisplay'),
+            totalWage: document.getElementById('totalWage'),
+            totalWageDisplay: document.getElementById('totalWageDisplay'),
+            progressBar: document.getElementById('progressBar'),
+            timeLeft: document.getElementById('timeLeft'),
+            screenContent: document.getElementById('screenContent'),
+            mentorShadow: document.getElementById('mentorShadow'),
+            gameArea: document.getElementById('gameArea'),
+            lookBtn: document.getElementById('lookBtn'),
+            penaltyPopup: document.getElementById('penaltyPopup'),
+            roundTransition: document.getElementById('roundTransition'),
+            transitionTitle: document.getElementById('transitionTitle'),
+            transitionText: document.getElementById('transitionText'),
+            wageEarned: document.getElementById('wageEarned'),
+            startOverlay: document.getElementById('startOverlay'),
+            endOverlay: document.getElementById('endOverlay'),
+            startBtn: document.getElementById('startBtn'),
+            restartBtn: document.getElementById('restartBtn'),
+            endTitle: document.getElementById('endTitle'),
+            endResult: document.getElementById('endResult'),
+            endRounds: document.getElementById('endRounds'),
+            endMessage: document.getElementById('endMessage'),
+            nicknameInput: document.getElementById('nicknameInput'),
+            welcomeBack: document.getElementById('welcomeBack'),
+            achievementWall: document.getElementById('achievementWall'),
+            achievementDisplay: document.getElementById('achievementDisplay'),
+            achEmoji: document.getElementById('achEmoji'),
+            achText: document.getElementById('achText'),
+            historySection: document.getElementById('historySection'),
+            historyList: document.getElementById('historyList'),
+            leaderboard: document.getElementById('leaderboard'),
+            leaderboardList: document.getElementById('leaderboardList'),
+            // 历史记录界面
+            viewHistoryBtn: document.getElementById('viewHistoryBtn'),
+            historyOverlay: document.getElementById('historyOverlay'),
+            backToStartBtn: document.getElementById('backToStartBtn'),
+            historyListView: document.getElementById('historyListView'),
+        };
+
+        // 获取当前轮次的mentor出现次数
+        function getMentorVisitCount(round) {
+            if (round === 1) return 2;
+            return round + 2; // 第2轮4次，第3轮5次...
+        }
+
+        // 获取当前轮次的HP惩罚
+        function getHpPenalty(round) {
+            return round * 5; // 第1轮5，第2轮10，第3轮15...
+        }
+
+        // 获取当前轮次的停留时间
+        function getMentorStayTime(round) {
+            return 2 + (round - 1) * 0.3; // 逐渐增加
+        }
+
+        // 初始化游戏
+        function initGame() {
+            GameState.hp = 150;
+            GameState.currentRound = 1;
+            GameState.totalWage = 0;
+            GameState.isPlaying = false;
+            updateDisplay();
+        }
+
+        // 开始新回合
+        function startRound() {
+            GameState.timeLeft = GameState.roundDuration;
+            GameState.slackTime = 0;
+            GameState.currentWage = GameState.baseWage;
+            GameState.isSlacking = false;
+            GameState.isLooking = false;
+            GameState.mentorPresent = false;
+            GameState.mentorApproaching = false;
+            GameState.mentorJustAppeared = false;
+            GameState.lastCaughtTime = null;
+            GameState.isPlaying = true;
+
+            // 生成mentor访问时间
+            generateMentorVisits();
+
+            updateDisplay();
+            elements.lookBtn.textContent = '环顾';
+            elements.lookBtn.classList.remove('looking');
+            elements.screenContent.textContent = '认真工作中...';
+            elements.screenContent.classList.remove('slacking');
+            elements.mentorShadow.classList.remove('visible', 'approaching');
+
+            // 启动计时器
+            startTimers();
+        }
+
+        // 生成mentor访问时间表
+        function generateMentorVisits() {
+            const visitCount = getMentorVisitCount(GameState.currentRound);
+            GameState.mentorVisits = [];
+
+            const minInterval = 5;
+            const availableTime = GameState.roundDuration - 8;
+
+            for (let i = 0; i < visitCount; i++) {
+                let visitTime;
+                let attempts = 0;
+                do {
+                    visitTime = 3 + Math.random() * availableTime;
+                    attempts++;
+                } while (
+                    attempts < 100 &&
+                    GameState.mentorVisits.some(v => Math.abs(v.time - visitTime) < minInterval)
+                );
+
+                GameState.mentorVisits.push({
+                    time: visitTime,
+                    triggered: false,
+                    caughtThisVisit: false
+                });
+            }
+
+            GameState.mentorVisits.sort((a, b) => a.time - b.time);
+        }
+
+        // 启动计时器
+        function startTimers() {
+            GameState.gameTimer = setInterval(() => {
+                if (!GameState.isPlaying) return;
+
+                GameState.timeLeft -= 0.1;
+
+                // 检查mentor访问
+                checkMentorVisits();
+
+                // 更新摸鱼时间
+                if (GameState.isSlacking && !GameState.mentorPresent) {
+                    const slackRate = GameState.isLooking ? 0.05 : 0.1;
+                    GameState.slackTime += slackRate;
+                }
+
+                // 检查被抓
+                if (GameState.isSlacking && GameState.mentorPresent) {
+                    caughtSlacking();
+                }
+
+                updateDisplay();
+
+                // 检查回合是否结束
+                if (GameState.slackTime >= GameState.requiredSlackTime) {
+                    roundSuccess();
+                } else if (GameState.timeLeft <= 0) {
+                    roundFail();
+                }
+
+            }, 100);
+        }
+
+        // 检查mentor访问
+        function checkMentorVisits() {
+            const elapsedTime = GameState.roundDuration - GameState.timeLeft;
+            const stayTime = getMentorStayTime(GameState.currentRound);
+            let mentorWasPresent = GameState.mentorPresent;
+
+            GameState.mentorPresent = false;
+            GameState.mentorApproaching = false;
+
+            for (let visit of GameState.mentorVisits) {
+                const approachTime = visit.time - 1.5;
+                const arriveTime = visit.time;
+                const leaveTime = visit.time + stayTime;
+
+                // 正在接近（仅环顾时可见）
+                if (GameState.isLooking && elapsedTime >= approachTime && elapsedTime < arriveTime) {
+                    GameState.mentorApproaching = true;
+                    elements.mentorShadow.classList.add('approaching');
+                    elements.mentorShadow.classList.remove('visible');
+                }
+                // 已到达
+                else if (elapsedTime >= arriveTime && elapsedTime < leaveTime) {
+                    GameState.mentorPresent = true;
+                    visit.triggered = true;
+                    elements.mentorShadow.classList.add('visible');
+                    elements.mentorShadow.classList.remove('approaching');
+                }
+                // 已离开
+                else if (elapsedTime >= leaveTime) {
+                    if (visit.triggered && !visit.left) {
+                        visit.left = true;
+                    }
+                }
+            }
+
+            // 清除状态
+            if (!GameState.mentorPresent && !GameState.mentorApproaching) {
+                elements.mentorShadow.classList.remove('visible', 'approaching');
+            }
+
+            if (!GameState.isLooking && !GameState.mentorPresent) {
+                elements.mentorShadow.classList.remove('approaching');
+            }
+        }
+
+        // 被抓到摸鱼
+        function caughtSlacking() {
+            // 检查是否在冷却期内（防止连续扣款）
+            const now = Date.now();
+            if (GameState.lastCaughtTime && now - GameState.lastCaughtTime < 1000) {
+                return; // 1秒冷却期
+            }
+            GameState.lastCaughtTime = now;
+
+            const hpPenalty = getHpPenalty(GameState.currentRound);
+            const wagePenalty = 20;
+
+            GameState.hp -= hpPenalty;
+            GameState.currentWage -= wagePenalty;
+            GameState.isSlacking = false;
+
+            // 画面闪烁
+            elements.gameArea.classList.add('flash');
+            setTimeout(() => elements.gameArea.classList.remove('flash'), 500);
+
+            // 显示扣款提示
+            showPenalty(hpPenalty, wagePenalty);
+
+            // 更新显示
+            updateDisplay();
+            elements.screenContent.textContent = '认真工作中...';
+            elements.screenContent.classList.remove('slacking');
+
+            // 检查是否游戏失败
+            if (GameState.hp <= 0) {
+                GameState.hp = 0;
+                setTimeout(() => gameOver('HP归零，被开除了！'), 500);
+            }
+        }
+
+        // 显示扣款提示
+        function showPenalty(hpAmount, wageAmount) {
+            elements.penaltyPopup.innerHTML = `被发现了！<br>❤️ -${hpAmount} HP | 💰 -¥${wageAmount}`;
+            elements.penaltyPopup.classList.add('show');
+            setTimeout(() => {
+                elements.penaltyPopup.classList.remove('show');
+            }, 1500);
+        }
+
+        // 回合成功
+        function roundSuccess() {
+            clearInterval(GameState.gameTimer);
+            GameState.isPlaying = false;
+
+            // 累加工资
+            GameState.totalWage += GameState.currentWage;
+
+            // 显示过渡界面
+            elements.transitionTitle.textContent = `第${GameState.currentRound}轮完成！`;
+            elements.transitionText.textContent = '获得一天实习工资';
+
+            const wageText = GameState.currentWage >= 0
+                ? `+¥${GameState.currentWage}`
+                : `-¥${Math.abs(GameState.currentWage)}`;
+            elements.wageEarned.textContent = wageText;
+            elements.wageEarned.classList.toggle('negative', GameState.currentWage < 0);
+
+            elements.roundTransition.classList.add('show');
+
+            setTimeout(() => {
+                elements.roundTransition.classList.remove('show');
+                GameState.currentRound++;
+                startRound();
+            }, 2000);
+        }
+
+        // 回合失败
+        function roundFail() {
+            clearInterval(GameState.gameTimer);
+            GameState.isPlaying = false;
+
+            // 当前轮次工资也计入
+            GameState.totalWage += GameState.currentWage;
+
+            gameOver(`第${GameState.currentRound}轮失败！摸鱼时间不足25秒。`);
+        }
+
+        // 游戏结束
+        function gameOver(message) {
+            clearInterval(GameState.gameTimer);
+            GameState.isPlaying = false;
+
+            const completedRounds = GameState.hp <= 0 || GameState.slackTime < GameState.requiredSlackTime
+                ? GameState.currentRound - 1
+                : GameState.currentRound;
+
+            // 计算成就
+            let achievement = '';
+            let achEmoji = '';
+            let achText = '';
+
+            if (GameState.totalWage < 0) {
+                achievement = 'negative';
+                achEmoji = '😭';
+                achText = '达成成就：孤山寺北贾亭西，贴钱上班只有你';
+            } else if (GameState.totalWage >= 0 && GameState.totalWage < 250) {
+                achievement = 'low';
+                achEmoji = '🤡';
+                achText = '达成成就：有的人疑似上班连打车钱都赚不回来';
+            } else if (GameState.totalWage >= 250 && GameState.totalWage < 1000) {
+                achievement = 'medium';
+                achEmoji = '🤔';
+                achText = '达成成就：你不会还要租房上班吧';
+            } else {
+                achievement = 'high';
+                achEmoji = '🏅';
+                achText = '达成成就：金牌摸鱼小能手。mentor甚至给你颁发了"最佳牛马奖"';
+            }
+
+            // 保存游戏记录
+            StorageSystem.addGameResult(completedRounds, GameState.totalWage, achievement);
+            StorageSystem.updateLeaderboard(GameState.nickname, GameState.totalWage);
+
+            // 显示结果
+            elements.endTitle.textContent = '🔚 游戏结束';
+
+            const wageDisplay = GameState.totalWage >= 0
+                ? `总工资: ¥${GameState.totalWage}`
+                : `需赔偿: ¥${Math.abs(GameState.totalWage)}`;
+            elements.endResult.textContent = wageDisplay;
+            elements.endResult.classList.toggle('fail', GameState.totalWage < 0);
+
+            elements.endRounds.textContent = `共完成 ${completedRounds} 轮`;
+            elements.endMessage.textContent = message;
+
+            // 显示成就
+            elements.achEmoji.textContent = achEmoji;
+            elements.achText.textContent = achText;
+
+            // 更新成就墙和历史记录
+            updateAchievementWall();
+            displayHistory();
+
+            // 更新排行榜显示
+            displayLeaderboard();
+
+            elements.endOverlay.classList.remove('hidden');
+        }
+
+        // 显示排行榜
+        async function displayLeaderboard() {
+            elements.leaderboardList.innerHTML = '<div class="leaderboard-item"><span class="name">加载中...</span></div>';
+
+            try {
+                const leaderboard = await StorageSystem.getLeaderboard();
+                const top5 = leaderboard.slice(0, 5);
+
+                if (top5.length === 0) {
+                    elements.leaderboardList.innerHTML = '<div class="leaderboard-item"><span class="name">暂无记录</span></div>';
+                    return;
+                }
+
+                elements.leaderboardList.innerHTML = top5.map((player, index) => {
+                    const maskedName = player.nickname.charAt(0) + '***';
+                    const isGold = index === 0;
+                    const scoreClass = player.score >= 0 ? '' : 'negative';
+                    const scoreText = player.score >= 0 ? `¥${player.score}` : `-¥${Math.abs(player.score)}`;
+
+                    return `
+                        <div class="leaderboard-item ${isGold ? 'gold' : ''}">
+                            <span class="rank">${index + 1}</span>
+                            <span class="name">${maskedName}</span>
+                            <span class="score ${scoreClass}">${scoreText}</span>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('显示排行榜失败:', error);
+                elements.leaderboardList.innerHTML = '<div class="leaderboard-item"><span class="name">加载失败</span></div>';
+            }
+        }
+
+        // 更新显示
+        function updateDisplay() {
+            elements.hp.textContent = GameState.hp;
+            elements.hpBar.style.width = `${(GameState.hp / GameState.maxHp) * 100}%`;
+            elements.round.textContent = GameState.currentRound;
+            elements.timeLeft.textContent = Math.max(0, Math.ceil(GameState.timeLeft));
+
+            // 当前工资
+            elements.currentWage.textContent = Math.abs(GameState.currentWage);
+            if (GameState.currentWage < 0) {
+                elements.currentWageDisplay.classList.add('negative');
+                elements.currentWageDisplay.innerHTML = `本轮: -¥<span id="currentWage">${Math.abs(GameState.currentWage)}</span>`;
+            } else {
+                elements.currentWageDisplay.classList.remove('negative');
+                elements.currentWageDisplay.innerHTML = `本轮: ¥<span id="currentWage">${GameState.currentWage}</span>`;
+            }
+
+            // 累计工资
+            elements.totalWage.textContent = Math.abs(GameState.totalWage);
+            if (GameState.totalWage < 0) {
+                elements.totalWageDisplay.classList.add('negative');
+                elements.totalWageDisplay.innerHTML = `累计: -¥<span id="totalWage">${Math.abs(GameState.totalWage)}</span>`;
+            } else {
+                elements.totalWageDisplay.classList.remove('negative');
+                elements.totalWageDisplay.innerHTML = `累计: ¥<span id="totalWage">${GameState.totalWage}</span>`;
+            }
+
+            const progress = (GameState.slackTime / GameState.requiredSlackTime) * 100;
+            elements.progressBar.style.width = `${Math.min(100, progress)}%`;
+        }
+
+        // 更新成就墙显示
+        function updateAchievementWall() {
+            const player = StorageSystem.getPlayerData();
+            const achievements = player ? (player.achievements || []) : [];
+
+            // 成就1: 负数
+            const ach1 = document.getElementById('ach1');
+            if (achievements.includes('negative')) {
+                ach1.classList.add('unlocked');
+                ach1.innerHTML = '<div class="emoji">😭</div><div class="name">孤山寺北贾亭西</div>';
+            } else {
+                ach1.classList.remove('unlocked');
+                ach1.innerHTML = '<div class="emoji">🔒</div><div class="locked">未解锁<br>总工资为负数</div>';
+            }
+
+            // 成就2: 0-250
+            const ach2 = document.getElementById('ach2');
+            if (achievements.includes('low')) {
+                ach2.classList.add('unlocked');
+                ach2.innerHTML = '<div class="emoji">🤡</div><div class="name">打车钱都赚不回来</div>';
+            } else {
+                ach2.classList.remove('unlocked');
+                ach2.innerHTML = '<div class="emoji">🔒</div><div class="locked">未解锁<br>总工资0~250</div>';
+            }
+
+            // 成就3: 250-1000
+            const ach3 = document.getElementById('ach3');
+            if (achievements.includes('medium')) {
+                ach3.classList.add('unlocked');
+                ach3.innerHTML = '<div class="emoji">🤔</div><div class="name">还要租房上班吧</div>';
+            } else {
+                ach3.classList.remove('unlocked');
+                ach3.innerHTML = '<div class="emoji">🔒</div><div class="locked">未解锁<br>总工资250~1000</div>';
+            }
+
+            // 成就4: 1000+
+            const ach4 = document.getElementById('ach4');
+            if (achievements.includes('high')) {
+                ach4.classList.add('unlocked');
+                ach4.innerHTML = '<div class="emoji">🏅</div><div class="name">金牌摸鱼小能手</div>';
+            } else {
+                ach4.classList.remove('unlocked');
+                ach4.innerHTML = '<div class="emoji">🔒</div><div class="locked">未解锁<br>总工资>1000</div>';
+            }
+        }
+
+        // 显示历史记录
+        function displayHistory() {
+            const player = StorageSystem.getPlayerData();
+            if (!player || !player.history || player.history.length === 0) {
+                elements.historyList.innerHTML = '<div class="history-item"><span class="rounds">暂无记录</span></div>';
+                return;
+            }
+
+            elements.historyList.innerHTML = player.history.slice(0, 5).map(record => {
+                const wageClass = record.wage >= 0 ? '' : 'negative';
+                const wageText = record.wage >= 0 ? `¥${record.wage}` : `-¥${Math.abs(record.wage)}`;
+                return `
+                    <div class="history-item">
+                        <span class="rounds">第${record.rounds}轮</span>
+                        <span class="wage ${wageClass}">${wageText}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 开始摸鱼
+        function startSlacking() {
+            if (!GameState.isPlaying) return;
+            GameState.isSlacking = true;
+            elements.screenContent.textContent = '🐟 摸鱼中...';
+            elements.screenContent.classList.add('slacking');
+        }
+
+        // 停止摸鱼
+        function stopSlacking() {
+            GameState.isSlacking = false;
+            elements.screenContent.textContent = '认真工作中...';
+            elements.screenContent.classList.remove('slacking');
+        }
+
+        // 切换环顾状态
+        function toggleLooking() {
+            if (!GameState.isPlaying) return;
+            GameState.isLooking = !GameState.isLooking;
+            elements.lookBtn.textContent = GameState.isLooking ? '停止' : '环顾';
+            elements.lookBtn.classList.toggle('looking', GameState.isLooking);
+        }
+
+        // 检查已有玩家（只恢复昵称）
+        function checkExistingPlayer() {
+            const player = StorageSystem.getPlayerData();
+            if (player) {
+                elements.nicknameInput.value = player.nickname;
+                elements.welcomeBack.textContent = `欢迎回来，${player.nickname}！`;
+                elements.welcomeBack.classList.remove('hidden');
+            }
+        }
+
+        // ===== 事件监听 =====
+
+        // 摸鱼 - 长按游戏区域
+        elements.gameArea.addEventListener('mousedown', (e) => {
+            if (e.target === elements.lookBtn) return;
+            startSlacking();
+        });
+        elements.gameArea.addEventListener('mouseup', stopSlacking);
+        elements.gameArea.addEventListener('mouseleave', stopSlacking);
+
+        // 触屏支持
+        elements.gameArea.addEventListener('touchstart', (e) => {
+            if (e.target === elements.lookBtn) return;
+            e.preventDefault();
+            startSlacking();
+        });
+        elements.gameArea.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            stopSlacking();
+        });
+
+        // 环顾按钮
+        elements.lookBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleLooking();
+        });
+        elements.lookBtn.addEventListener('touchstart', (e) => {
+            e.stopPropagation();
+        });
+
+        // 开始按钮
+        elements.startBtn.addEventListener('click', () => {
+            const nickname = elements.nicknameInput.value.trim();
+            if (!nickname) {
+                elements.nicknameInput.style.borderColor = '#e74c3c';
+                elements.nicknameInput.placeholder = '请输入昵称！';
+                return;
+            }
+
+            GameState.nickname = nickname;
+            StorageSystem.initPlayer(nickname);
+
+            elements.startOverlay.classList.add('hidden');
+            initGame();
+            startRound();
+        });
+
+        // 重新开始按钮
+        elements.restartBtn.addEventListener('click', () => {
+            elements.endOverlay.classList.add('hidden');
+            initGame();
+            startRound();
+        });
+
+        // 初始化
+        checkExistingPlayer();
+    </script>
+</body>
+</html>
